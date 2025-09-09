@@ -1,0 +1,396 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Story Helper for Kids</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            color: #1a202c;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .word-tag {
+            cursor: grab;
+            user-select: none;
+            transition: transform 0.1s ease-in-out;
+        }
+        .word-tag:active {
+            transform: scale(1.1);
+            cursor: grabbing;
+        }
+        .drop-zone.dragover {
+            border: 2px dashed #4299e1;
+            background-color: #ebf8ff;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="container mx-auto bg-white rounded-3xl shadow-xl p-6 sm:p-10 border-4 border-blue-200">
+        <h1 class="text-3xl sm:text-5xl font-extrabold text-center text-blue-800 mb-2">My Story Helper! ✨</h1>
+        <p class="text-center text-lg sm:text-xl text-gray-600 mb-8">Write a story, get help with spelling, and learn about words!</p>
+        
+        <!-- Story Input Section -->
+        <div class="mb-8">
+            <h2 class="text-xl sm:text-2xl font-bold text-blue-700 mb-3">1. Write your story here:</h2>
+            <textarea id="storyArea" class="w-full h-40 p-4 border-2 border-blue-300 rounded-2xl focus:outline-none focus:ring-4 focus:ring-blue-200 text-lg bg-blue-50" placeholder="Once upon a time, there was a cat who loved to play..."></textarea>
+            <div class="flex justify-center mt-4 space-x-4">
+                <button id="correctBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition transform hover:scale-105">
+                    Help me spell!
+                </button>
+                <button id="resetBtn" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 px-8 rounded-full shadow-lg transition transform hover:scale-105">
+                    Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Corrected Sentence Section -->
+        <div id="resultSection" class="bg-gray-100 p-6 rounded-2xl border-2 border-gray-300 hidden">
+            <h2 class="text-xl sm:text-2xl font-bold text-blue-700 mb-4">2. Here's a sentence from your story:</h2>
+            <div class="mb-6 p-4 rounded-xl bg-gray-200 border border-gray-400">
+                <span id="originalSentence" class="text-base sm:text-lg text-gray-700 italic"></span>
+            </div>
+            <h3 class="text-xl font-bold text-blue-700 mb-2">Here it is corrected!</h3>
+            <div id="correctedSentence" class="flex flex-wrap items-center gap-2 p-4 rounded-xl bg-blue-100 border-2 border-blue-400">
+                <!-- Corrected words will be inserted here -->
+            </div>
+        </div>
+
+        <!-- Drag & Drop Phonics Section -->
+        <div id="dragDropSection" class="bg-yellow-100 p-6 rounded-2xl border-2 border-yellow-400 mt-8 hidden">
+            <h2 class="text-xl sm:text-2xl font-bold text-yellow-800 mb-4">3. Drag a word here to learn about it!</h2>
+            <div id="dropZone" class="drop-zone w-full h-16 bg-yellow-50 rounded-2xl border-2 border-yellow-300 flex items-center justify-center text-gray-500 font-semibold mb-6 transition">
+                Drop word here
+            </div>
+
+            <!-- Phonics Lesson Display -->
+            <div id="phonicsLesson" class="p-6 rounded-2xl bg-white border-2 border-yellow-500 shadow-md min-h-[150px] transition-all duration-300">
+                <p class="text-gray-500 text-center text-lg">Your phonics lesson will appear here.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Phonics lessons tailored for common learning challenges.
+        // We keep these for common words as they provide a highly tailored, reliable experience.
+        const phonicsLessons = {
+            "because": {
+                sounds: ["be", "cause"],
+                explanation: "Think of it as two parts: 'be' and 'cause'. Say 'be' and then 'cause'. Sometimes we just have to learn words by their looks, like 'cause' which doesn't sound like it's spelled. Let's learn to see it!"
+            },
+            "spelling": {
+                sounds: ["spell", "ing"],
+                explanation: "This word is a 'double letter' word. It has two 'L's! Think of it like this: s-p-e-l-l... then add the 'ing' sound at the end. Great job!"
+            },
+            "friend": {
+                sounds: ["fr", "iend"],
+                explanation: "This word can be tricky! The 'ie' letters make an 'eh' sound. A little rhyme can help: 'I before E, except after C' (but this one is a special exception!). The key is to remember the 'ie' together. Maybe picture your fr-iend with an 'i' in their eye!"
+            },
+            "was": {
+                sounds: ["wuz"], // phonetic
+                explanation: "The word 'was' is a sight word, which means we just have to remember how it looks. It doesn't sound exactly like it's spelled. The 'a' makes a short 'uh' sound. Say it with me: W-A-S, 'wuz'!"
+            },
+            "said": {
+                sounds: ["sed"], // phonetic
+                explanation: "Just like 'was', 'said' is a tricky sight word. The 'ai' letters make an 'eh' sound. A tip is to remember it with the letters: 's-a-i-d'. Let's say it together: 'sed'!"
+            },
+            "the": {
+                sounds: ["th", "e"],
+                explanation: "The word 'the' is a very common sight word. The 'th' makes a special sound you have to learn. The 'e' at the end is silent. Just remember this little word by its shape!"
+            },
+            "some": {
+                sounds: ["so", "me"],
+                explanation: "The word 'some' can be tricky. It's not 'sum-e'. The 'o' sounds like a 'uh' and the 'e' is silent. Think of it as 's-uh-m'. Let's learn to see its shape!"
+            },
+            "they": {
+                sounds: ["th", "ey"],
+                explanation: "The 'ey' at the end of 'they' makes a long 'a' sound, just like in 'play'. Remember the 'th' sound and the 'ey' sound. Great job!"
+            },
+            "little": {
+                sounds: ["lit", "tle"],
+                explanation: "This word has a double 't' and ends with 'tle'. Say it with me: 'lit' and 'tle'. The 'e' at the end is silent. You got this!"
+            },
+            "beautiful": {
+                sounds: ["beau", "ti", "ful"],
+                explanation: "This is a long one! Let's break it down into three little parts: 'beau', 'ti', and 'ful'. A fun way to remember it is 'B-E-A-U-TIFUL'. 'It's a beautiful day for B-E-A-U-TY'."
+            },
+            "yellow": {
+                sounds: ["yel", "low"],
+                explanation: "The 'ow' at the end of 'yellow' sounds like 'oh'. Let's say it: 'yel-low'. Think of it like a cat saying 'meow', but for the color! It's 'yell-ow'."
+            },
+            "receive": {
+                sounds: ["re", "ceive"],
+                explanation: "Remember the rule: 'I before E, except after C'. The 'ei' in 'receive' comes after a 'c', so we use 'ei' instead of 'ie'."
+            },
+            "funny": {
+                sounds: ["fun", "ny"],
+                explanation: "This word is a 'double letter' word! It has two 'n's. You can think of it like 'fun' and then 'ny'. The two 'n's are like two friends holding hands in the middle!"
+            }
+        };
+
+        const storyArea = document.getElementById('storyArea');
+        const correctBtn = document.getElementById('correctBtn');
+        const resultSection = document.getElementById('resultSection');
+        const originalSentenceEl = document.getElementById('originalSentence');
+        const correctedSentenceEl = document.getElementById('correctedSentence');
+        const dropZone = document.getElementById('dropZone');
+        const phonicsLessonEl = document.getElementById('phonicsLesson');
+        const dragDropSection = document.getElementById('dragDropSection');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // Function to handle the correction using an AI model
+        async function fetchAICorrection(sentence) {
+            const apiKey = ""; // Canvas will automatically provide the API key
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            // Define the prompt for the AI model
+            const prompt = `Correct the spelling and grammar of the following sentence. Only provide the corrected sentence as the output, with no additional text or explanation.\n\nSentence: ${sentence}`;
+
+            const payload = {
+                contents: [{
+                    parts: [{
+                        text: prompt
+                    }]
+                }]
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                
+                // Extract the corrected text from the AI's response
+                const correctedText = result.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                
+                return correctedText.trim();
+            } catch (error) {
+                console.error('Error fetching AI correction:', error);
+                return '';
+            }
+        }
+
+        // New function to generate a phonics lesson using the AI
+        async function fetchAIPhonicsLesson(word) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            
+            // Define the system instructions for the AI model
+            const systemPrompt = `You are a friendly, knowledgeable tutor helping a child with dyslexia learn to spell. You will be given a single word. Break the word down into its phonetic sounds, and provide a short, memorable tip to help a child learn to spell it. The tips should be simple and focus on visual or auditory cues. The response should be a JSON object with two keys: "sounds" (an array of phonetic parts) and "explanation" (a string for the tip). Do not include any other text or explanation outside the JSON object.`;
+
+            // Define the user query
+            const userQuery = `Word: ${word}`;
+
+            // The JSON schema to enforce the output format
+            const responseSchema = {
+                type: "OBJECT",
+                properties: {
+                    "sounds": {
+                        "type": "ARRAY",
+                        "items": { "type": "STRING" }
+                    },
+                    "explanation": {
+                        "type": "STRING"
+                    }
+                },
+                "propertyOrdering": ["sounds", "explanation"]
+            };
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: responseSchema
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                
+                // Parse the JSON string from the AI response
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (jsonText) {
+                    return JSON.parse(jsonText);
+                }
+                return null;
+            } catch (error) {
+                console.error('Error fetching AI phonics lesson:', error);
+                return null;
+            }
+        }
+
+        // Function to handle the correction and display
+        async function handleCorrection() {
+            const story = storyArea.value.trim();
+            if (!story) {
+                displayMessage('Please write something first!', 'error');
+                return;
+            }
+
+            const firstSentenceMatch = story.match(/[^.!?]*[.!?]/);
+            if (!firstSentenceMatch) {
+                displayMessage('Please write at least one full sentence (ending with .?!).', 'error');
+                return;
+            }
+
+            const originalSentence = firstSentenceMatch[0];
+            originalSentenceEl.textContent = originalSentence;
+            correctedSentenceEl.innerHTML = '<span class="text-gray-500 italic">Correcting...</span>'; // Loading state
+
+            const correctedSentence = await fetchAICorrection(originalSentence);
+
+            if (correctedSentence) {
+                correctedSentenceEl.innerHTML = '';
+
+                // Split the original and corrected sentences into words for comparison
+                const originalWords = originalSentence.split(/\s+/).map(word => word.replace(/[.!?]$/, '').toLowerCase());
+                const correctedWords = correctedSentence.split(/\s+/).map(word => word.replace(/[.!?]$/, '').toLowerCase());
+
+                // Loop through the corrected sentence and apply color based on the comparison
+                correctedSentence.split(/\s+/).forEach((word, index) => {
+                    const wordSpan = document.createElement('span');
+                    wordSpan.textContent = word;
+
+                    // Compare the words to decide the background color
+                    const originalWordToCompare = originalWords[index] || '';
+                    const correctedWordToCompare = correctedWords[index] || '';
+                    
+                    if (originalWordToCompare !== correctedWordToCompare) {
+                        wordSpan.className = 'word-tag bg-red-400 text-white font-bold py-2 px-4 rounded-full shadow-md';
+                    } else {
+                        wordSpan.className = 'word-tag bg-blue-400 text-white font-bold py-2 px-4 rounded-full shadow-md';
+                    }
+                    
+                    wordSpan.draggable = true;
+                    wordSpan.dataset.word = correctedWordToCompare;
+
+                    wordSpan.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', e.target.dataset.word);
+                        e.dataTransfer.effectAllowed = 'move';
+                    });
+
+                    correctedSentenceEl.appendChild(wordSpan);
+                });
+                displayMessage('Sentence corrected! Now, drag a word to learn more.', 'success');
+            } else {
+                correctedSentenceEl.innerHTML = '<span class="text-red-500">Could not correct the sentence. Please try again.</span>';
+                displayMessage('Correction failed. Please try again.', 'error');
+            }
+
+            resultSection.classList.remove('hidden');
+            dragDropSection.classList.remove('hidden');
+        }
+
+        // Drop zone event listeners
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+
+            const word = e.dataTransfer.getData('text/plain');
+            
+            dropZone.textContent = word;
+            dropZone.classList.remove('text-gray-500');
+
+            providePhonicsLesson(word);
+        });
+
+        // Function to provide the phonics lesson
+        async function providePhonicsLesson(word) {
+            const lesson = phonicsLessons[word];
+            phonicsLessonEl.innerHTML = '<p class="text-gray-500 text-center text-lg italic">Generating lesson...</p>'; // Loading state
+            
+            if (lesson) {
+                // Use the pre-written lesson if available
+                phonicsLessonEl.innerHTML = `
+                    <h4 class="text-xl font-bold text-yellow-800 mb-2">Let's learn about the word: <span class="text-blue-600">${word}</span></h4>
+                    <p class="text-lg text-gray-700">This word has some special parts. We can break it down into: <span class="font-bold text-blue-600">${lesson.sounds.join(' + ')}</span>.</p>
+                    <p class="text-lg text-gray-700 mt-2">${lesson.explanation}</p>
+                `;
+            } else {
+                // Generate a lesson using the AI for new words
+                const aiLesson = await fetchAIPhonicsLesson(word);
+                if (aiLesson && aiLesson.sounds && aiLesson.explanation) {
+                    phonicsLessonEl.innerHTML = `
+                        <h4 class="text-xl font-bold text-yellow-800 mb-2">Let's learn about the word: <span class="text-blue-600">${word}</span></h4>
+                        <p class="text-lg text-gray-700">This word has some special parts. We can break it down into: <span class="font-bold text-blue-600">${aiLesson.sounds.join(' + ')}</span>.</p>
+                        <p class="text-lg text-gray-700 mt-2">${aiLesson.explanation}</p>
+                    `;
+                } else {
+                    phonicsLessonEl.innerHTML = `
+                        <p class="text-lg text-gray-700">Sorry, I couldn't generate a lesson for "${word}". Please try another word!</p>
+                    `;
+                }
+            }
+        }
+
+        // Function to reset the entire application
+        function resetApp() {
+            storyArea.value = '';
+            originalSentenceEl.textContent = '';
+            correctedSentenceEl.innerHTML = '';
+            dropZone.textContent = 'Drop word here';
+            dropZone.classList.add('text-gray-500');
+            phonicsLessonEl.innerHTML = '<p class="text-gray-500 text-center text-lg">Your phonics lesson will appear here.</p>';
+            resultSection.classList.add('hidden');
+            dragDropSection.classList.add('hidden');
+            displayMessage('Story box and exercises have been reset!', 'success');
+        }
+
+        // Custom message box function (instead of alert)
+        function displayMessage(message, type) {
+            const messageBox = document.createElement('div');
+            messageBox.textContent = message;
+            messageBox.className = `fixed bottom-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full text-white shadow-lg font-bold transition-all duration-300 transform scale-100 z-50`;
+            if (type === 'success') {
+                messageBox.classList.add('bg-green-500');
+            } else if (type === 'error') {
+                messageBox.classList.add('bg-red-500');
+            }
+            document.body.appendChild(messageBox);
+
+            // Hide after a few seconds
+            setTimeout(() => {
+                messageBox.classList.add('scale-0', 'opacity-0');
+                setTimeout(() => messageBox.remove(), 300);
+            }, 3000);
+        }
+
+        // Attach event listeners
+        correctBtn.addEventListener('click', handleCorrection);
+        resetBtn.addEventListener('click', resetApp);
+    </script>
+</body>
+</html>
+
+Jennifer Casey | Sales Insights Analyst | jencasey@google.com |
+
+Google Ireland Ltd.
+
+This email may be confidential and privileged. If you received this communication by mistake, please don't forward it to anyone else, please erase all copies and attachments, and please let me know that it has gone to the wrong person. 
+
+The above terms reflect a potential business arrangement, are provided solely as a basis for further discussion, and are not intended to be and do not constitute a legally binding obligation. No legally binding obligations will be created, implied, or inferred until an agreement in final form is executed in writing by all parties involved.
+
